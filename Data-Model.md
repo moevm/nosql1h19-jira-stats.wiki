@@ -35,19 +35,142 @@
 
 Аналогично, средний объем БД за один год составляет 65kb
 
-Например, если N = 1000, то объём БД 12.1mB
-
 ## Примеры запросов
-`db.issue.insert_one({  
-    'key': 'DEV-1',  
-    'created': '2019-01-01 10:00:00',  
-    'duedate': '2019-01-10 14:00:00',  
-    'resolutiondate': '2019-01-08 15:30:00',  
-    'assignee': 'ivanov.i',  
-    'timespent': 7200,  
-    'timeoriginalestimate': 3600,  
-    'status': 'Готово',  
-    'component': 'Company',  
-    'project': 'PROJECT-1',  
-    'category': 'Разработка'  
-})`
+* Запрос на добавление нового документа в коллекцию:
+
+     ```js
+        db.issue.insert_one({  
+            'key': 'DEV-1',
+            'created': '2019-01-01 10:00:00',  
+            'duedate': '2019-01-10 14:00:00',  
+            'resolutiondate': '2019-01-08 15:30:00',  
+            'assignee': 'i.ivanov',  
+            'timespent': 7200,  
+            'timeoriginalestimate': 3600,  
+            'status': 'Готово',  
+            'component': 'Company',  
+            'project': 'PROJECT-1',  
+            'category': 'Разработка'  
+        })
+    ```
+    Для добавления нового документа в базу требуется только один запрос. Таким образом, для обработки N задач из Jira требуется N запросов
+* Запрос на поиск всех задач, закрепленных за исполнителем
+   ```js
+      db.issue.find({'assignee': 'i.ivanov'})
+   ```
+* Запрос на получение суммы затраченных на задачи часов, сгруппированных по месяцу и категории задачи
+  ```js
+  db.getCollection('issue').aggregate(
+    [
+        {
+            $group: {
+                _id: {
+                    category: "$category",
+                    month: {
+                        $dateToString: {
+                            date: "$created",
+                            format: "%m %Y"
+                        }
+                    }
+                },
+                total: {
+                    $sum: "$timespent"
+                }
+            }
+        },
+        {
+            $group: {
+                _id: {
+                    category: "$_id.category"
+                },
+                hours: {
+                    $push: {
+                        k: "$_id.month",
+                        v: "$total"
+                    }
+                }
+            }
+        },
+        {
+            $addFields: {
+                hours: {
+                    $arrayToObject: "$hours"
+                }
+            }
+        },
+        {
+            $project: {
+                workType: "$_id.category",
+                hours: 1,
+                _id: 0
+            }
+        }
+    ]
+  )
+  ```
+  Результат:
+  ```js
+  {
+    "hours": {
+        "04 2019": 39600,
+        "03 2019": 127800,
+        "02 2019": 72000,
+        "05 2019": 18000
+    },
+    "workType": "Дизайн"
+  },
+  {
+    "hours": {
+        "02 2019": 0,
+        "03 2019": 0
+    },
+    "workType": "Администрирование"
+  }
+  {
+    "hours": {
+        "01 2019": 109800,
+        "11 2018": 75600,
+        "12 2018": 73800,
+        "10 2018": 124200,
+        "09 2018": 45000,
+        "03 2019": 236340,
+        "04 2019": 184500,
+        "05 2019": 137700,
+        "02 2019": 172800
+    },
+    "workType": "Разработка"
+  }
+  ```
+# SQL модель данных
+
+## Подробное описание и расчёт объёма
+
+В качестве СУБД используется для демонстрации SQL модели используются MySQL, в которой содержится база данных jira-stats и единственная таблица _issue_, отвечающая за хранение данных о задачах из Atlassian Jira.
+
+Структура таблицы _issue_ повторяет аналогичную коллекцию из MongoDB и содержит следующие поля:
+* **id**. Тип - Int. V = 4b
+
+* **key**. Тип - Varchar. V = 2b * N, V = 18b
+
+* **created**. Тип - Datetime. V = 8b
+
+* **duedate**. Тип - Datetime. V = 8b
+
+* **resolutiondate**. Тип - Datetime. V = 8b
+
+* **assignee**. Тип - String. V = 2b * N, V = 20b
+
+* **timespent**. Тип - Int. V = 4b
+
+* **timeoriginalestimate**. Тип - Int. V = 4b
+
+* **status**. Тип - String. V = 2b * N, V = 16b
+
+* **component**. Тип - string. V = 2b * N, V = 22b
+
+* **project**. Тип - String. V = 2b * N, V = 14b
+
+* **category**. Тип - String. V = 2b * N, V = 16b
+
+Итого объем документа в среднем должен составлять 142b. Объем всей БД V = 142b * N, где N количество записей о задачах в БД. За месяц: 5254b = 5.13kb. За год: 61kb.
+
