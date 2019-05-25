@@ -38,16 +38,16 @@
 Например, если N = 1000, то объём БД 12.1mB
 
 ## Примеры запросов
-`db.issue.insert_one({
-    'key': 'DEV-1',
-    'created': '2019-01-01 10:00:00',
-    'duedate': '2019-01-10 14:00:00',
-    'resolutiondate': '2019-01-08 15:30:00',
-    'assignee': 'ivanov.i',
-    'timespent': 7200,
-    'timeoriginalestimate': 3600,
-    'status': 'Готово',
-    'component': 'Company',
-    'project': 'PROJECT-1',
-    'category': 'Разработка'
+`db.issue.insert_one({  
+    'key': 'DEV-1',  
+    'created': '2019-01-01 10:00:00',  
+    'duedate': '2019-01-10 14:00:00',  
+    'resolutiondate': '2019-01-08 15:30:00',  
+    'assignee': 'ivanov.i',  
+    'timespent': 7200,  
+    'timeoriginalestimate': 3600,  
+    'status': 'Готово',  
+    'component': 'Company',  
+    'project': 'PROJECT-1',  
+    'category': 'Разработка'  
 })`
